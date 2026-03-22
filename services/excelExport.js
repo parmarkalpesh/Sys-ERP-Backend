@@ -1,61 +1,98 @@
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 
 /**
  * Generate an Excel file buffer from attendance records
  * @param {Array} records - Attendance records (populated)
- * @returns {Buffer} xlsx buffer
+ * @returns {Promise<Buffer>} xlsx buffer
  */
-const generateAttendanceExcel = (records) => {
-    const rows = records.map((r, i) => ({
-        '#': i + 1,
-        'Date': r.date ? new Date(r.date).toLocaleDateString('en-IN') : '',
-        'GR Number': r.student?.grNumber || '',
-        'Student Name': r.student?.user?.name || '',
-        'Subject': r.subject?.name || '',
-        'Subject Code': r.subject?.code || '',
-        'Class': r.class?.name || '',
-        'Department': r.department?.name || '',
-        'Status': r.status || '',
-        'Recorded By': r.recordedBy?.name || '',
-    }));
+const generateAttendanceExcel = async (records) => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Attendance Report');
 
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-
-    // Column widths
-    ws['!cols'] = [
-        { wch: 4 }, { wch: 12 }, { wch: 14 }, { wch: 22 },
-        { wch: 20 }, { wch: 12 }, { wch: 16 }, { wch: 20 }, { wch: 10 }, { wch: 20 }
+    // Define columns
+    ws.columns = [
+        { header: '#',            key: 'no',         width: 5  },
+        { header: 'Date',         key: 'date',        width: 14 },
+        { header: 'GR Number',    key: 'grNumber',    width: 16 },
+        { header: 'Student Name', key: 'name',        width: 24 },
+        { header: 'Subject',      key: 'subject',     width: 22 },
+        { header: 'Subject Code', key: 'subjectCode', width: 14 },
+        { header: 'Class',        key: 'class',       width: 18 },
+        { header: 'Department',   key: 'department',  width: 22 },
+        { header: 'Status',       key: 'status',      width: 12 },
+        { header: 'Recorded By',  key: 'recordedBy',  width: 22 },
     ];
 
-    XLSX.utils.book_append_sheet(wb, ws, 'Attendance Report');
-    return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    // Style header row
+    ws.getRow(1).font = { bold: true };
+    ws.getRow(1).fill = {
+        type: 'pattern', pattern: 'solid',
+        fgColor: { argb: 'FF4F46E5' }
+    };
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+
+    // Add data rows
+    records.forEach((r, i) => {
+        ws.addRow({
+            no:          i + 1,
+            date:        r.date ? new Date(r.date).toLocaleDateString('en-IN') : '',
+            grNumber:    r.student?.grNumber || '',
+            name:        r.student?.user?.name || '',
+            subject:     r.subject?.name || '',
+            subjectCode: r.subject?.code || '',
+            class:       r.class?.name || '',
+            department:  r.department?.name || '',
+            status:      r.status || '',
+            recordedBy:  r.recordedBy?.name || '',
+        });
+    });
+
+    return wb.xlsx.writeBuffer();
 };
 
 /**
  * Generate a student-wise attendance summary Excel
+ * @param {Array} summaryData
+ * @returns {Promise<Buffer>} xlsx buffer
  */
-const generateSummaryExcel = (summaryData) => {
-    const rows = summaryData.map((s, i) => ({
-        '#': i + 1,
-        'GR Number': s.grNumber || '',
-        'Student Name': s.name || '',
-        'Total Classes': s.total || 0,
-        'Present': s.present || 0,
-        'Absent': s.absent || 0,
-        'Late': s.late || 0,
-        'Attendance %': `${s.percentage || 0}%`,
-        'Status': (s.percentage || 0) >= 75 ? 'Good' : 'Low',
-    }));
+const generateSummaryExcel = async (summaryData) => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Attendance Summary');
 
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [
-        { wch: 4 }, { wch: 14 }, { wch: 22 }, { wch: 14 },
-        { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 14 }, { wch: 10 }
+    ws.columns = [
+        { header: '#',              key: 'no',         width: 5  },
+        { header: 'GR Number',      key: 'grNumber',   width: 16 },
+        { header: 'Student Name',   key: 'name',       width: 24 },
+        { header: 'Total Classes',  key: 'total',      width: 14 },
+        { header: 'Present',        key: 'present',    width: 10 },
+        { header: 'Absent',         key: 'absent',     width: 10 },
+        { header: 'Late',           key: 'late',       width: 8  },
+        { header: 'Attendance %',   key: 'percentage', width: 14 },
+        { header: 'Status',         key: 'status',     width: 10 },
     ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Attendance Summary');
-    return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+    ws.getRow(1).fill = {
+        type: 'pattern', pattern: 'solid',
+        fgColor: { argb: 'FF4F46E5' }
+    };
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+
+    summaryData.forEach((s, i) => {
+        const pct = s.percentage || 0;
+        ws.addRow({
+            no:         i + 1,
+            grNumber:   s.grNumber || '',
+            name:       s.name || '',
+            total:      s.total || 0,
+            present:    s.present || 0,
+            absent:     s.absent || 0,
+            late:       s.late || 0,
+            percentage: `${pct}%`,
+            status:     pct >= 75 ? 'Good' : 'Low',
+        });
+    });
+
+    return wb.xlsx.writeBuffer();
 };
 
 module.exports = { generateAttendanceExcel, generateSummaryExcel };

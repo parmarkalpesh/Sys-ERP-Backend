@@ -7,17 +7,16 @@ const FeePayment = require('../models/FeePayment');
 const generateGRNumber = async () => {
     const year = new Date().getFullYear();
     const prefix = `GR-${year}-`;
-    // Find the last GR number for this year
-    const lastStudent = await Student.findOne({ grNumber: new RegExp(`^${prefix}`) })
-        .sort({ grNumber: -1 })
-        .select('grNumber');
+    // Fetch all GR numbers for this year and find the numeric max (string sort is unreliable beyond GR-YYYY-0009)
+    const students = await Student.find({ grNumber: new RegExp(`^${prefix}`) }).select('grNumber');
 
-    let nextNum = 1;
-    if (lastStudent) {
-        const parts = lastStudent.grNumber.split('-');
-        nextNum = parseInt(parts[2], 10) + 1;
+    let maxNum = 0;
+    for (const s of students) {
+        const parts = s.grNumber.split('-');
+        const num = parseInt(parts[2], 10);
+        if (!isNaN(num) && num > maxNum) maxNum = num;
     }
-    return `${prefix}${String(nextNum).padStart(4, '0')}`;
+    return `${prefix}${String(maxNum + 1).padStart(4, '0')}`;
 };
 
 // @desc    Admit a new student
